@@ -13,34 +13,31 @@ jobs:
     runs-on: ubuntu-latest
 
     steps:
-      - uses: actions/checkout@v2
-      - uses: actions/setup-node@v2.1.5
-
-      - name: Cache node modules
-        uses: actions/cache@v2
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
         with:
-          path: ~/node_modules
-          key: cache-${{ hashFiles('**/package-lock.json') }}
+          cache: yarn
 
       - name: Install and build
         run: |
-          npm install
+          yarn install --frozen-lockfile
           # pass --base if CNAME is not used
-          # npm run build -- --base=/${{ github.event.repository.name }}/
-          npm run build
+          # yarn build --base=/${{ github.event.repository.name }}/
+          yarn build
           
           # Enable Vue Router history mode with 404.html hack for Github Pages
           cd dist
           ln -s index.html 404.html
 
       - name: Deploy to github pages
-        uses: JamesIves/github-pages-deploy-action@4.1.0
+        uses: JamesIves/github-pages-deploy-action@v4.9.0
         with:
           branch: gh-pages
           folder: dist
+          clean-exclude: CNAME
 
-      - name: Publish deployed code 
-        uses: actions/upload-artifact@v2
+      - name: Publish deployed code
+        uses: actions/upload-artifact@v7
         with:
           name: published
           path: dist
