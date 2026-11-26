@@ -5,11 +5,6 @@
       <span>Home</span>
     </router-link>
 
-    <router-link class="rlink" to="/about">
-      <i class="fa-solid fa-circle-info"></i>
-      <span>About</span>
-    </router-link>
-
     <router-link class="rlink" to="/settings">
       <i class="fa-solid fa-cog"></i>
       <span>Settings</span>
