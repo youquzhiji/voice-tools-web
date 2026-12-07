@@ -58,6 +58,28 @@ export function extremes(a: NumberArray): [number, number]
 }
 
 /**
+ * Map a feature value to a 0-1 position on a gender axis
+ *
+ * The anchors are the masculine 1st percentile, masculine mean, feminine mean, and feminine
+ * 99th percentile of the feature, which map to 0, 0.25, 0.75 and 1 respectively. Values outside
+ * the outer anchors clamp to the border, and non-finite values return NaN.
+ *
+ * @param value Feature value
+ * @param anchors Ascending anchor values
+ */
+export function piecewise(value: number, anchors: [number, number, number, number]): number
+{
+    if (!Number.isFinite(value)) return NaN
+
+    const [p1, mMean, fMean, p99] = anchors
+    if (value <= p1) return 0
+    if (value >= p99) return 1
+    if (value < mMean) return 0.25 * (value - p1) / (mMean - p1)
+    if (value > fMean) return 0.75 + 0.25 * (value - fMean) / (p99 - fMean)
+    return 0.25 + 0.5 * (value - mMean) / (fMean - mMean)
+}
+
+/**
  * Precomputed gradient optimized for pixel drawing
  */
 export class Gradient

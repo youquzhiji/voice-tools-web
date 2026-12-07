@@ -1,6 +1,9 @@
 <template>
   <div id="PitchResGraph">
-    <BubbleChart class="chart" :chartData="chartData" :options="options"/>
+    <div class="no-features" v-if="!stats.fem_prob">
+      Sorry, audio is too short, no frequency feature was detected.
+    </div>
+    <BubbleChart class="chart" v-else :chartData="chartData" :options="options"/>
   </div>
 </template>
 
@@ -10,6 +13,8 @@ import {BubbleChart} from "vue-chart-3";
 import {Chart, ChartData, ChartOptions, ScaleOptions} from "chart.js";
 import {Prop} from "vue-property-decorator";
 import {StatsResult} from "@/views/comp/ClassificationResults.vue";
+import {piecewise} from "@/js/Utils";
+import kdeAnchors from "@/data/vox1_kde_anchors.json";
 
 
 const scaleOptions: ScaleOptions = {
@@ -38,96 +43,125 @@ const sharedAnnotationOptions = {
 const gray = 'rgba(136,136,136,0.76)'
 const labelMargin = 0.03
 
+type Anchors = [number, number, number, number]
+
+const toAnchors = (a: typeof kdeAnchors.pitch): Anchors => [a.m_p1, a.m_mean, a.f_mean, a.f_p99]
+
+const axisAnchors = {
+  pitch: toAnchors(kdeAnchors.pitch),
+  f1: toAnchors(kdeAnchors.f1),
+  f2: toAnchors(kdeAnchors.f2)
+}
+
 
 @Options({components: {BubbleChart}})
 export default class PitchResGraph extends Vue
 {
   @Prop() stats: StatsResult
 
-  mounted()
+  /**
+   * The user's position: y is pitch, x is resonance (average of the F1 and F2 positions)
+   */
+  get position(): {x: number, y: number}
   {
-    alert("TODO: 这一页还没有写完, 敬请期待~")
+    const means = this.stats.means
+    return {
+      x: (piecewise(means.f1, axisAnchors.f1) + piecewise(means.f2, axisAnchors.f2)) / 2,
+      y: piecewise(means.pitch, axisAnchors.pitch)
+    }
   }
 
-  get position()
+  /**
+   * Whether the user's means can be plotted, otherwise the point is not drawn
+   */
+  get valid(): boolean
   {
-    // return {x: 0.7, y: 0.6}
-    return {x: 0, y: 0}
+    const {x, y} = this.position
+    return !isNaN(x) && !isNaN(y)
   }
 
-  options: ChartOptions = {
-    maintainAspectRatio: false,
-    scales: {
-      x: {...scaleOptions},
-      y: {...scaleOptions, ticks: {...scaleOptions.ticks, padding: -19}},
-    },
-    animation: false,
-    plugins: {
-      legend: {
-        display: false
+  get options(): ChartOptions
+  {
+    const annotations: {[index: string]: any} = {
+      topRight: {...sharedAnnotationOptions,
+        type: 'label',
+        xValue: 0.75,
+        yValue: 0.75,
+        content: ['Feminine', 'Average'],
+        color: 'rgba(255,65,65,0.46)',
       },
-      annotation: {
-        annotations: {
-          topRight: {...sharedAnnotationOptions,
-            type: 'label',
-            xValue: 0.75,
-            yValue: 0.75,
-            content: ['Feminine', 'Average'],
-            color: 'rgba(255,65,65,0.46)',
-          },
-          bottomLeft: {...sharedAnnotationOptions,
-            type: 'label',
-            xValue: 0.25,
-            yValue: 0.25,
-            content: ['Masculine', 'Average'],
-            color: 'rgba(75,138,255,0.76)',
-          },
-          center: {...sharedAnnotationOptions,
-            type: 'label',
-            xValue: 0.5,
-            yValue: 0.5,
-            content: ['Androgyny'],
-            color: gray,
-            backgroundColor: 'white',
-          },
-          lowPitch: {...sharedAnnotationOptions,
-            type: 'label',
-            xValue: 0.5,
-            yValue: labelMargin,
-            content: ['Low Pitch'],
-            color: gray
-          },
-          highPitch: {...sharedAnnotationOptions,
-            type: 'label',
-            xValue: 0.5,
-            yValue: 1 - labelMargin,
-            content: ['High Pitch'],
-            color: gray
-          },
-          lowResonance: {...sharedAnnotationOptions,
-            type: 'label',
-            xValue: labelMargin,
-            yValue: 0.5,
-            rotation: -90,
-            content: ['Dark Resonance'],
-            color: gray
-          },
-          highResonance: {...sharedAnnotationOptions,
-            type: 'label',
-            xValue: 1 - labelMargin,
-            yValue: 0.5,
-            rotation: 90,
-            content: ['Bright Resonance'],
-            color: gray
-          },
-          you: {
-            type: 'label',
-            xValue: this.position.x,
-            yValue: this.position.y,
-            content: ["You"],
-            color: 'rgba(119,119,119,0.63)',
-            font: {size: 11}
-          },
+      bottomLeft: {...sharedAnnotationOptions,
+        type: 'label',
+        xValue: 0.25,
+        yValue: 0.25,
+        content: ['Masculine', 'Average'],
+        color: 'rgba(75,138,255,0.76)',
+      },
+      center: {...sharedAnnotationOptions,
+        type: 'label',
+        xValue: 0.5,
+        yValue: 0.5,
+        content: ['Androgyny'],
+        color: gray,
+        backgroundColor: 'white',
+      },
+      lowPitch: {...sharedAnnotationOptions,
+        type: 'label',
+        xValue: 0.5,
+        yValue: labelMargin,
+        content: ['Low Pitch'],
+        color: gray
+      },
+      highPitch: {...sharedAnnotationOptions,
+        type: 'label',
+        xValue: 0.5,
+        yValue: 1 - labelMargin,
+        content: ['High Pitch'],
+        color: gray
+      },
+      lowResonance: {...sharedAnnotationOptions,
+        type: 'label',
+        xValue: labelMargin,
+        yValue: 0.5,
+        rotation: -90,
+        content: ['Dark Resonance'],
+        color: gray
+      },
+      highResonance: {...sharedAnnotationOptions,
+        type: 'label',
+        xValue: 1 - labelMargin,
+        yValue: 0.5,
+        rotation: 90,
+        content: ['Bright Resonance'],
+        color: gray
+      },
+    }
+
+    if (this.valid)
+    {
+      annotations.you = {
+        type: 'label',
+        xValue: this.position.x,
+        yValue: this.position.y,
+        content: ["You"],
+        color: 'rgba(119,119,119,0.63)',
+        font: {size: 11}
+      }
+    }
+
+    return {
+      maintainAspectRatio: false,
+      scales: {
+        x: {...scaleOptions},
+        y: {...scaleOptions, ticks: {...scaleOptions.ticks, padding: -19}},
+      },
+      animation: false,
+      plugins: {
+        legend: {
+          display: false
+        },
+        annotation: {
+          annotations
         }
       }
     }
@@ -141,9 +175,7 @@ export default class PitchResGraph extends Vue
           backgroundColor: '#ffffff',
           borderColor: '#777777',
           radius: 15,
-          data: [
-              this.position
-          ]
+          data: this.valid ? [this.position] : []
         }
       ]
     }
@@ -158,4 +190,7 @@ export default class PitchResGraph extends Vue
 
   .chart
     height: 100%
+
+.no-features
+  color: #ff8383
 </style>
